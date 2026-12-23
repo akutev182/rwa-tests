@@ -1,0 +1,50 @@
+name: Playwright Tests
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download tests
+        uses: actions/checkout@v6
+
+      - name: Download app
+        uses: actions/checkout@v6
+        with:
+          repository: cypress-io/cypress-realworld-app
+          path: app
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: app/.node-version
+
+      - name: Install app
+        run: yarn install --frozen-lockfile
+        working-directory: app
+        env:
+          CYPRESS_INSTALL_BINARY: 0
+
+      - name: Start app
+        run: |
+          yarn dev &
+          npx --yes wait-on@8 http://localhost:3000 tcp:3001 --timeout 180000
+        working-directory: app
+
+      - name: Install Playwright
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run tests
+        run: npx playwright test --project=chromium --workers=1
+
+      - name: Save report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-report
+          path: playwright-report/
